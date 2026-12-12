@@ -25,11 +25,17 @@ Die Richtung des Liquiditätseffekts ist in der Literatur nicht eindeutig.
 ## Daten
 
 - **Quelle:** öffentliche Polymarket-API (ohne Login oder API-Key)
-  - Gamma-API: Märkte mit Frage, Ergebnis, Volumen, Datum, Themen-Tags
-  - CLOB-API: Preisverlauf pro Markt
-- **Stichprobe:** abgeschlossene Ja/Nein-Märkte ab 2024 mit mindestens 10'000 USD Volumen,
-  eindeutig aufgelöst, mindestens 7 Tage Laufzeit, ein Markt pro Event
-- **Eine Zeile pro Markt:** Preis 7 Tage vor Auflösung, Ergebnis (0/1), Kategorie, Volumen, Laufzeit
+  - Gamma-API: Märkte mit Frage, Ergebnis, Datum, Themen-Tags
+  - Data-API (`/v2/prices-history`): Preisverlauf pro Markt
+  - Data-API (`/v2/trades`): einzelne Trades, daraus das USD-Volumen
+- **Stichprobe:** abgeschlossene Ja/Nein-Märkte ab 2024, eindeutig aufgelöst, mindestens 7 Tage Laufzeit,
+  pro Event ein zufällig gewählter Markt, mindestens 10'000 USD Handelsvolumen bis 7 Tage vor der Auflösung
+- **Eine Zeile pro Markt:** Ergebnis (0/1), Preis 1/7/30 Tage vor Auflösung, USD-Volumen bis 1/7/30 Tage vor
+  Auflösung, Kategorie, Laufzeit
+
+**Volumen ohne Data Leakage:** Das Feld `volumeNum` der Gamma-API zählt die Kontrakte über die *ganze*
+Laufzeit, also auch nach dem Stichtag. Wir berechnen das Volumen deshalb selbst aus den Trades:
+Summe `size × price` aller Trades mit `timestamp <= Auflösung − Tage`.
 
 ## Methodik
 
@@ -45,28 +51,45 @@ Die Richtung des Liquiditätseffekts ist in der Literatur nicht eindeutig.
 ## Aufbau des Repos
 
 ```
-├── README.md                     Projektbeschreibung (diese Datei)
-├── requirements.txt              benötigte Python-Pakete
-├── projekt.ipynb                 finales Notebook (folgt)
-├── data/                         gespeicherte Datensätze (CSV)
+├── README.md                    Projektbeschreibung (diese Datei)
+├── requirements.txt             benötigte Python-Pakete
+├── polymarket.py                gemeinsame Funktionen für die API (von den Notebooks importiert)
+├── 01_daten_download.ipynb      Märkte laden, filtern, Preise und USD-Volumen holen
+├── 02_eda.ipynb                 explorative Datenanalyse und Plausibilität
+├── 03_analyse.ipynb             Cox-Kalibrierungsregression, Tests H1–H3, Robustheit
+├── data/
+│   ├── maerkte_alle.csv         alle geladenen Märkte (gross, nicht im Repo, siehe .gitignore)
+│   ├── details.csv              Preise und Volumen pro Kandidat (wird Markt für Markt ergänzt)
+│   ├── datensatz.csv            fertiger Datensatz, eine Zeile pro Markt
+│   └── filter_uebersicht.csv    Anzahl Märkte nach jedem Filterschritt
 └── vorarbeiten/
-    └── 01_machbarkeitstest.ipynb Test, ob die Daten beschaffbar sind (nicht Teil der Abgabe)
+    └── 01_machbarkeitstest.ipynb  erster Test der Datenbeschaffung (Archiv, nicht Teil der Abgabe)
 ```
 
-## Ausführen
+## Reproduzieren
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Danach das Notebook in Jupyter oder VS Code öffnen und von oben nach unten ausführen.
+Danach die Notebooks in Jupyter oder VS Code der Reihe nach von oben nach unten ausführen:
+
+1. **`01_daten_download.ipynb`** erstellt `data/datensatz.csv`. Die Daten liegen bereits im Repo:
+   Der Download ist auf Märkte mit Ende zwischen 01.01.2024 und 01.12.2026 begrenzt und lädt deshalb auch
+   später dieselben Märkte. Er dauert mehrere Stunden und speichert laufend: Bei einem Abbruch das Notebook
+   einfach nochmals ausführen, es macht dort weiter. Steht `data/details.csv` schon im Repo, werden diese
+   Märkte nicht neu geladen.
+2. **`02_eda.ipynb`** und **`03_analyse.ipynb`** lesen nur `data/datensatz.csv` und brauchen kein Internet.
+
+Zufällige Schritte (Auswahl eines Marktes pro Event) verwenden `random_state=42`.
 
 ## Stand
 
 | Meilenstein | Termin | Stand |
 |---|---|---|
 | Machbarkeitstest | 03.12.2026 | ✅ erledigt |
-| Zwischenpräsentation 1: Themeneingrenzung | 10.12.2026 | 🚧 in Arbeit |
+| Zwischenpräsentation 1: Themeneingrenzung | 10.12.2026 | ✅ erledigt |
+| Datenpipeline mit USD-Volumen ohne Data Leakage | 14.12.2026 | 🚧 in Arbeit |
 | Zwischenpräsentation 2: Explorative Datenanalyse | 17.12.2026 | ⏳ offen |
 | Abgabe Video und Notebook | Januar 2027 | ⏳ offen |
 
