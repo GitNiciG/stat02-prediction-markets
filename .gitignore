@@ -222,3 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .DS_Store
+
+# Projekt: grosse Zwischendateien des Downloads
+data/maerkte_alle.csv
+data/maerkte_alle.csv.cursor
